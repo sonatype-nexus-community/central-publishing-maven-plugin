@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import org.sonatype.central.publisher.client.httpclient.ComponentPublishedEndpoint;
+import org.sonatype.central.publisher.client.httpclient.HttpProxy;
 import org.sonatype.central.publisher.client.httpclient.StatusPublisherEndpoint;
 import org.sonatype.central.publisher.client.httpclient.UploadPublisherEndpoint;
 import org.sonatype.central.publisher.client.httpclient.auth.AuthProvider;
@@ -43,6 +44,8 @@ class PublisherClientImpl
   private String centralBaseUrl;
 
   private AuthProvider authProvider;
+
+  private HttpProxy proxy;
 
   private final UploadPublisherEndpoint uploadPublisherEndpoint;
 
@@ -85,14 +88,14 @@ class PublisherClientImpl
     Map<String, String> queryParams = authProvider().getQueryParams();
     queryParams.put(DEPLOYMENT_NAME_QUERY_PARAM, name);
     queryParams.put(DEPLOYMENT_PUBLISHING_TYPE_QUERY_PARAM, publishingType.name());
-    return uploadPublisherEndpoint.call(centralBaseUrl(), authProvider(), queryParams, body);
+    return uploadPublisherEndpoint.call(centralBaseUrl(), authProvider(), queryParams, body, proxy);
   }
 
   @Override
   public DeploymentApiResponse status(final String deploymentId) {
     Map<String, String> queryParams = authProvider().getQueryParams();
     queryParams.put(DEPLOYMENT_ID_QUERY_PARAM, deploymentId);
-    return statusPublisherEndpoint.call(centralBaseUrl(), authProvider(), queryParams);
+    return statusPublisherEndpoint.call(centralBaseUrl(), authProvider(), queryParams, proxy);
   }
 
   @Override
@@ -101,7 +104,7 @@ class PublisherClientImpl
     queryParams.put(COMPONENT_NAMESPACE_QUERY_PARAM, namespace);
     queryParams.put(COMPONENT_NAME_QUERY_PARAM, name);
     queryParams.put(COMPONENT_VERSION_QUERY_PARAM, version);
-    return componentPublishedEndpoint.call(centralBaseUrl(), authProvider(), queryParams);
+    return componentPublishedEndpoint.call(centralBaseUrl(), authProvider(), queryParams, proxy);
   }
 
   @Override
@@ -126,6 +129,11 @@ class PublisherClientImpl
   @Override
   public void setCentralBaseUrl(final String centralBaseUrl) {
     this.centralBaseUrl = centralBaseUrl;
+  }
+
+  @Override
+  public void setProxy(final HttpProxy proxy) {
+    this.proxy = proxy;
   }
 
   private String centralBaseUrl() {

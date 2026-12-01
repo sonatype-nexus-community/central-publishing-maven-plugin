@@ -17,6 +17,7 @@ package org.sonatype.central.publisher.client;
 
 import java.nio.file.Path;
 
+import org.sonatype.central.publisher.client.httpclient.HttpProxy;
 import org.sonatype.central.publisher.client.httpclient.auth.AuthProvider;
 import org.sonatype.central.publisher.client.httpclient.auth.AuthProviderType;
 import org.sonatype.central.publisher.client.httpclient.utils.PublisherBundle;
@@ -60,4 +61,9 @@ public interface PublisherClient
   }
 
   void setCentralBaseUrl(final String centralBaseUrl);
+
+  /**
+   * Proxy to use for requests to the Central Portal, {@code null} to rely on the Java proxy system properties.
+   */
+  void setProxy(final HttpProxy proxy);
 }

@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.sonatype.central.publisher.client.PublisherClient;
+import org.sonatype.central.publisher.client.httpclient.HttpProxy;
 import org.sonatype.central.publisher.client.model.PublishingType;
 import org.sonatype.central.publisher.plugin.bundler.ArtifactBundler;
 import org.sonatype.central.publisher.plugin.config.PlexusContextConfig;
@@ -54,10 +55,15 @@ import org.apache.maven.settings.Server;
 import org.apache.maven.settings.crypto.DefaultSettingsDecryptionRequest;
 import org.apache.maven.settings.crypto.SettingsDecrypter;
 import org.apache.maven.settings.crypto.SettingsDecryptionResult;
+import org.eclipse.aether.RepositorySystemSession;
+import org.eclipse.aether.repository.AuthenticationContext;
+import org.eclipse.aether.repository.Proxy;
+import org.eclipse.aether.repository.RemoteRepository;
 
 import static java.lang.String.format;
 import static java.util.Collections.unmodifiableList;
 import static java.util.stream.Collectors.toList;
+import static org.sonatype.central.publisher.client.PublisherConstants.DEFAULT_CENTRAL_BASEURL;
 import static org.sonatype.central.publisher.client.PublisherConstants.DEFAULT_ORGANIZATION_ID;
 import static org.sonatype.central.publisher.client.httpclient.auth.AuthProviderType.USERTOKEN;
 import static org.sonatype.central.publisher.plugin.Constants.*;
@@ -579,6 +585,13 @@ public class PublishMojo
       publisherClient.setCentralBaseUrl(centralBaseUrl);
     }
 
+    HttpProxy proxy = getProxy(getMavenSession().getRepositorySession(), publishingServerId,
+        centralBaseUrl != null ? centralBaseUrl : DEFAULT_CENTRAL_BASEURL);
+    if (proxy != null) {
+      getLog().info("Using proxy " + proxy + " from settings.xml");
+      publisherClient.setProxy(proxy);
+    }
+
     getLog().info("Using credentials from server id " + publishingServerId + " in settings.xml");
 
     AuthData authData = getUserCredentials();
@@ -586,6 +599,29 @@ public class PublishMojo
     publisherClient.setAuthProvider(USERTOKEN, DEFAULT_ORGANIZATION_ID,
         authData.getUsername(),
         authData.getPassword());
+  }
+
+  /**
+   * Resolves the proxy from the Maven settings (active flag, protocol, nonProxyHosts and decryption are handled by
+   * Maven itself).
+   */
+  static HttpProxy getProxy(final RepositorySystemSession session, final String serverId, final String url) {
+    if (session == null || session.getProxySelector() == null) {
+      return null;
+    }
+    RemoteRepository repository = new RemoteRepository.Builder(serverId, "default", url).build();
+    Proxy proxy = session.getProxySelector().getProxy(repository);
+    if (proxy == null) {
+      return null;
+    }
+    repository = new RemoteRepository.Builder(repository).setProxy(proxy).build();
+    try (AuthenticationContext authContext = AuthenticationContext.forProxy(session, repository)) {
+      if (authContext == null) {
+        return new HttpProxy(proxy.getHost(), proxy.getPort(), null, null);
+      }
+      return new HttpProxy(proxy.getHost(), proxy.getPort(),
+          authContext.get(AuthenticationContext.USERNAME), authContext.get(AuthenticationContext.PASSWORD));
+    }
   }
 
   private AuthData getUserCredentials() {

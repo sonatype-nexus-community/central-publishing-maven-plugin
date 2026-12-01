@@ -18,6 +18,7 @@ package org.sonatype.central.publisher.client.httpclient;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import org.sonatype.central.publisher.client.httpclient.auth.AuthProvider;
 import org.sonatype.central.publisher.client.httpclient.auth.UserTokenAuthProvider;
@@ -40,8 +41,9 @@ public class UploadPublisherEndpointTest
     Path bodyFile = Files.createTempFile("body", ".txt");
     try {
       Files.write(bodyFile, "test string".getBytes());
+      Map<String, String> queryParams = authProvider.getQueryParams();
       Exception exception = assertThrows(RuntimeException.class,
-          () -> endpoint.call("https://central.sonatype.com", authProvider, authProvider.getQueryParams(), bodyFile));
+          () -> endpoint.call("https://central.sonatype.com", authProvider, queryParams, bodyFile, null));
       assertTrue(exception.getMessage().startsWith("Invalid request. Status:"));
     }
     finally {
@@ -58,7 +60,7 @@ public class UploadPublisherEndpointTest
     Path bodyFile = Files.createTempFile("body", ".txt");
     try {
       Files.write(bodyFile, "test string".getBytes());
-      String response = endpoint.call("https://central.sonatype.com", authProvider, authProvider.getQueryParams(), bodyFile);
+      String response = endpoint.call("https://central.sonatype.com", authProvider, authProvider.getQueryParams(), bodyFile, null);
       assertNotNull(response);
     }
     finally {

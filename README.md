@@ -39,6 +39,12 @@ Then run `mvn deploy`. See the
 [plugin documentation](https://central.sonatype.org/publish/publish-portal-maven) for all configuration options,
 including `autoPublish`, `waitUntil`, `checksums`, `excludeArtifacts` and snapshot publishing.
 
+### Using a proxy
+
+Requests to the Central Portal use the active `<proxy>` from `settings.xml` (including `nonProxyHosts` and encrypted
+passwords). If none applies, the Java proxy system properties are honored, e.g.
+`MAVEN_OPTS="-Dhttps.proxyHost=proxy.example.com -Dhttps.proxyPort=8080"`.
+
 ## Compatibility
 
 | Maven  | Status                                     |

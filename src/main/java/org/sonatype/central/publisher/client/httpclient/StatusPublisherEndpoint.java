@@ -40,10 +40,11 @@ public class StatusPublisherEndpoint
   public DeploymentApiResponse call(
       final String baseUrl,
       final AuthProvider authProvider,
-      final Map<String, String> params)
+      final Map<String, String> params,
+      final HttpProxy proxy)
   {
     try {
-      String response = sendRequest(authProvider, baseUrl + STATUS_ENDPOINT_URL, params, null, RequestType.POST);
+      String response = sendRequest(authProvider, baseUrl + STATUS_ENDPOINT_URL, params, null, RequestType.POST, proxy);
       return objectMapper.readValue(response, DeploymentApiResponse.class);
     }
     catch (HttpResponseException e) {

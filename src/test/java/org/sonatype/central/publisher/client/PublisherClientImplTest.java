@@ -16,6 +16,7 @@
 package org.sonatype.central.publisher.client;
 
 import org.sonatype.central.publisher.client.httpclient.ComponentPublishedEndpoint;
+import org.sonatype.central.publisher.client.httpclient.HttpProxy;
 import org.sonatype.central.publisher.client.httpclient.StatusPublisherEndpoint;
 import org.sonatype.central.publisher.client.httpclient.UploadPublisherEndpoint;
 import org.sonatype.central.publisher.client.httpclient.auth.AuthProvider;
@@ -90,7 +91,7 @@ public class PublisherClientImplTest
   public void testUpload_usertokenAuth() {
     AuthProvider authProvider =
         underTest.setAuthProvider(USERTOKEN, DEFAULT_ORGANIZATION_ID, "username", "namecode", "passcode");
-    when(uploadPublisherEndpoint.call(any(), eq(authProvider), any(), any())).thenReturn("OK");
+    when(uploadPublisherEndpoint.call(any(), eq(authProvider), any(), any(), any())).thenReturn("OK");
     assertThat(underTest.upload("deploymentName", PathOf("a/path"), PublishingType.USER_MANAGED), is("OK"));
   }
 
@@ -100,7 +101,7 @@ public class PublisherClientImplTest
         underTest.setAuthProvider(USERTOKEN, DEFAULT_ORGANIZATION_ID, "username", "namecode", "passcode");
     DeploymentApiResponse deploymentApiResponse = new DeploymentApiResponse();
     deploymentApiResponse.setDeploymentId("deploymentId");
-    when(statusPublisherEndpoint.call(any(), eq(authProvider), any())).thenReturn(deploymentApiResponse);
+    when(statusPublisherEndpoint.call(any(), eq(authProvider), any(), any())).thenReturn(deploymentApiResponse);
     assertThat(underTest.status("deploymentName").getDeploymentId(), is("deploymentId"));
   }
 
@@ -108,7 +109,17 @@ public class PublisherClientImplTest
   public void testPublished_usertokenAuth() {
     AuthProvider authProvider =
         underTest.setAuthProvider(USERTOKEN, DEFAULT_ORGANIZATION_ID, "username", "namecode", "passcode");
-    when(componentPublishedEndpoint.call(any(), eq(authProvider), any())).thenReturn(true);
+    when(componentPublishedEndpoint.call(any(), eq(authProvider), any(), any())).thenReturn(true);
     assertThat(underTest.isPublished("namespace1", "name1", "1.0.0"), is(true));
+  }
+
+  @Test
+  public void testUpload_withProxy() {
+    AuthProvider authProvider =
+        underTest.setAuthProvider(USERTOKEN, DEFAULT_ORGANIZATION_ID, "username", "namecode", "passcode");
+    HttpProxy proxy = new HttpProxy("proxy.example.com", 3128, null, null);
+    underTest.setProxy(proxy);
+    when(uploadPublisherEndpoint.call(any(), eq(authProvider), any(), any(), eq(proxy))).thenReturn("OK");
+    assertThat(underTest.upload("deploymentName", PathOf("a/path"), PublishingType.USER_MANAGED), is("OK"));
   }
 }

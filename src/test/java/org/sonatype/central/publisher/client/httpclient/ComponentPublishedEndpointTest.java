@@ -35,7 +35,7 @@ public class ComponentPublishedEndpointTest
 
     Exception exception =
         assertThrows(RuntimeException.class,
-            () -> endpoint.call("https://central.sonatype.com", authProvider, authProvider.getQueryParams()));
+            () -> endpoint.call("https://central.sonatype.com", authProvider, authProvider.getQueryParams(), null));
     assertThat(exception.getMessage(), startsWith("Cannot get component published status"));
   }
 }
