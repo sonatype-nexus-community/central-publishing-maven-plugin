@@ -34,10 +34,11 @@ public class UploadPublisherEndpoint
       final String baseUrl,
       final AuthProvider authProvider,
       final Map<String, String> params,
-      final Path body)
+      final Path body,
+      final HttpProxy proxy)
   {
     try {
-      return sendRequest(authProvider, baseUrl + UPLOAD_ENDPOINT_URL, params, body, POST);
+      return sendRequest(authProvider, baseUrl + UPLOAD_ENDPOINT_URL, params, body, POST, proxy);
     }
     catch (HttpResponseException e) {
       throw new RuntimeException(

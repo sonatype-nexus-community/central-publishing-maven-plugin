@@ -20,6 +20,8 @@ import org.sonatype.central.publisher.client.httpclient.auth.UserTokenAuthProvid
 
 import org.junit.Test;
 
+import java.util.Map;
+
 import static org.hamcrest.CoreMatchers.startsWith;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertThrows;
@@ -33,9 +35,10 @@ public class StatusPublisherEndpointTest
     AuthProvider authProvider =
         new UserTokenAuthProvider(DEFAULT_ORGANIZATION_ID, "testUsername", "testNamecode", "testPassCode");
 
+    Map<String, String> queryParams = authProvider.getQueryParams();
     Exception exception =
         assertThrows(RuntimeException.class,
-            () -> endpoint.call("https://central.sonatype.com", authProvider, authProvider.getQueryParams()));
+            () -> endpoint.call("https://central.sonatype.com", authProvider, queryParams, null));
     assertThat(exception.getMessage(), startsWith("Cannot get deployment status. Response status code:"));
   }
 }

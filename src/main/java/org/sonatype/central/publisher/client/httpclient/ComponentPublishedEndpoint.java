@@ -41,10 +41,11 @@ public class ComponentPublishedEndpoint
   public boolean call(
       final String baseUrl,
       final AuthProvider authProvider,
-      final Map<String, String> params)
+      final Map<String, String> params,
+      final HttpProxy proxy)
   {
     try {
-      String response = sendRequest(authProvider, baseUrl + PUBLISHED_ENDPOINT_URL, params, null, RequestType.GET);
+      String response = sendRequest(authProvider, baseUrl + PUBLISHED_ENDPOINT_URL, params, null, RequestType.GET, proxy);
       Map<String, Boolean> result = objectMapper.readValue(response, new TypeReference<HashMap<String, Boolean>>() { });
       return result.get("published");
     }

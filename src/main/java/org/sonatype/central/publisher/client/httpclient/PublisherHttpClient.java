@@ -23,14 +23,19 @@ import java.util.Map;
 
 import org.sonatype.central.publisher.client.httpclient.auth.AuthProvider;
 
+import org.apache.hc.client5.http.auth.AuthScope;
+import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.entity.mime.HttpMultipartMode;
 import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
+import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
 import org.apache.hc.client5.http.impl.classic.BasicHttpClientResponseHandler;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.HttpHost;
 import org.apache.hc.core5.net.URIBuilder;
 
 public class PublisherHttpClient
@@ -40,7 +45,8 @@ public class PublisherHttpClient
       final String endpointUrl,
       final Map<String, String> params,
       final Path body,
-      final RequestType requestType) throws IOException
+      final RequestType requestType,
+      final HttpProxy proxy) throws IOException
   {
     try {
       URIBuilder uriBuilder = new URIBuilder(endpointUrl);
@@ -59,7 +65,7 @@ public class PublisherHttpClient
             httpPost.setEntity(builder.build());
           }
 
-          try (CloseableHttpClient client = HttpClients.createDefault()) {
+          try (CloseableHttpClient client = createClient(proxy)) {
             return client.execute(httpPost, new BasicHttpClientResponseHandler());
           }
         }
@@ -67,7 +73,7 @@ public class PublisherHttpClient
         default: {
           HttpGet httpGet = new HttpGet(uriBuilder.build());
           authProvider.getAuthHeaders().forEach(httpGet::addHeader);
-          try (CloseableHttpClient client = HttpClients.createDefault()) {
+          try (CloseableHttpClient client = createClient(proxy)) {
             return client.execute(httpGet, new BasicHttpClientResponseHandler());
           }
         }
@@ -76,5 +82,23 @@ public class PublisherHttpClient
     catch (URISyntaxException e) {
       throw new IOException(e);
     }
+  }
+
+  /**
+   * Honors the Java proxy system properties ({@code https.proxyHost}, ...) unless an explicit proxy is given.
+   */
+  static CloseableHttpClient createClient(final HttpProxy proxy) {
+    HttpClientBuilder builder = HttpClients.custom().useSystemProperties();
+    if (proxy != null) {
+      builder.setProxy(new HttpHost(proxy.getHost(), proxy.getPort()));
+      if (proxy.getUsername() != null) {
+        BasicCredentialsProvider credentialsProvider = new BasicCredentialsProvider();
+        credentialsProvider.setCredentials(new AuthScope(proxy.getHost(), proxy.getPort()),
+            new UsernamePasswordCredentials(proxy.getUsername(),
+                proxy.getPassword() != null ? proxy.getPassword().toCharArray() : new char[0]));
+        builder.setDefaultCredentialsProvider(credentialsProvider);
+      }
+    }
+    return builder.build();
   }
 }
