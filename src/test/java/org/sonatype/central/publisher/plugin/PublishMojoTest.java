@@ -36,6 +36,7 @@ import org.sonatype.central.publisher.plugin.defer.ArtifactDeferrer;
 import org.sonatype.central.publisher.plugin.model.ArtifactWithFile;
 import org.sonatype.central.publisher.plugin.model.DeferArtifactRequest;
 import org.sonatype.central.publisher.plugin.model.StageArtifactRequest;
+import org.sonatype.central.publisher.plugin.published.ComponentPublishedChecker;
 import org.sonatype.central.publisher.plugin.stager.ArtifactStager;
 import org.sonatype.central.publisher.plugin.uploader.ArtifactUploader;
 import org.sonatype.central.publisher.plugin.watcher.DeploymentPublishedWatcher;
@@ -64,6 +65,9 @@ public class PublishMojoTest extends AbstractPlexusInjectionTest {
 
   @Mock
   ArtifactDeferrer artifactDeferrer;
+
+  @Mock
+  ComponentPublishedChecker componentPublishedChecker;
 
   private File mockStagingDirectory;
   private File mockOutputDirectory;
@@ -256,6 +260,53 @@ public class PublishMojoTest extends AbstractPlexusInjectionTest {
     List<ArtifactWithFile> thirdInvocationArtifacts = capturedRequests.get(2).getArtifactWithFiles();
     assertEquals(1, thirdInvocationArtifacts.size());
     assertEquals("artifact3", thirdInvocationArtifacts.get(0).getArtifact().getArtifactId());
+  }
+
+  /**
+   * skipPublishing and ignorePublishedComponents are independent settings. ignorePublishedComponents is commonly
+   * inherited from the aggregator, so it must not hide skipPublishing set on a single module.
+   */
+  @Test
+  public void testProcessRelease_SkipPublishing_IsEvaluatedBeforeIgnorePublishedComponents() throws Exception {
+    File tempDir = Files.createTempDirectory("testStagingDir").toFile();
+    injectValue(realMojo, "skipPublishing", true);
+    injectValue(realMojo, "ignorePublishedComponents", true);
+
+    realMojo.processRelease(getMockArtifacts("group1", "artifact1", "1.0.0"), tempDir);
+
+    ArgumentCaptor<StageArtifactRequest> captor = ArgumentCaptor.forClass(StageArtifactRequest.class);
+    verify(artifactStager, times(1)).stageArtifact(captor.capture());
+    assertTrue(captor.getValue().getArtifactWithFiles().isEmpty());
+    // a skipped module must not even be looked up on Central
+    verify(componentPublishedChecker, never()).isComponentPublished(anyString(), anyString(), anyString());
+  }
+
+  @Test
+  public void testProcessRelease_IgnorePublishedComponents_StillExcludesPublishedComponents() throws Exception {
+    File tempDir = Files.createTempDirectory("testStagingDir").toFile();
+    injectValue(realMojo, "skipPublishing", false);
+    injectValue(realMojo, "ignorePublishedComponents", true);
+    when(componentPublishedChecker.isComponentPublished("group1", "artifact1", "1.0.0")).thenReturn(true);
+
+    realMojo.processRelease(getMockArtifacts("group1", "artifact1", "1.0.0"), tempDir);
+
+    ArgumentCaptor<StageArtifactRequest> captor = ArgumentCaptor.forClass(StageArtifactRequest.class);
+    verify(artifactStager, times(1)).stageArtifact(captor.capture());
+    assertTrue(captor.getValue().getArtifactWithFiles().isEmpty());
+  }
+
+  @Test
+  public void testProcessRelease_IgnorePublishedComponents_KeepsUnpublishedComponents() throws Exception {
+    File tempDir = Files.createTempDirectory("testStagingDir").toFile();
+    injectValue(realMojo, "skipPublishing", false);
+    injectValue(realMojo, "ignorePublishedComponents", true);
+    when(componentPublishedChecker.isComponentPublished("group1", "artifact1", "1.0.0")).thenReturn(false);
+
+    realMojo.processRelease(getMockArtifacts("group1", "artifact1", "1.0.0"), tempDir);
+
+    ArgumentCaptor<StageArtifactRequest> captor = ArgumentCaptor.forClass(StageArtifactRequest.class);
+    verify(artifactStager, times(1)).stageArtifact(captor.capture());
+    assertEquals(1, captor.getValue().getArtifactWithFiles().size());
   }
 
   @Test

@@ -1,0 +1,107 @@
+/*
+ * Copyright (c) 2022-present Sonatype, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+import java.io.*;
+import java.util.*;
+import java.util.zip.*;
+
+System.out.println("Validating staging directory existence");
+File stagingDirectory = new File( "target/it/publish-multi-module-skip-publishing-it/target/central-staging" );
+if (!stagingDirectory.exists()) {
+  throw new FileNotFoundException("Staging directory not created: " + stagingDirectory.getAbsolutePath());
+}
+System.out.println("Staging directory in place, validating content");
+
+// modules that are not skipped must still be staged, even though ignorePublishedComponents is inherited
+String[] stagingFilePaths = {
+  "org/sonatype/central/publish-multi-module-skip-publishing-it/1.0/publish-multi-module-skip-publishing-it-1.0.pom",
+  "org/sonatype/central/core/1.0/core-1.0.pom",
+  "org/sonatype/central/core/1.0/core-1.0.jar",
+  "org/sonatype/central/tools/1.0/tools-1.0.pom",
+  "org/sonatype/central/tools/1.0/tools-1.0.jar",
+};
+
+for (String stagingFilePath : stagingFilePaths) {
+  File file = new File(stagingDirectory, stagingFilePath);
+  System.out.println( "Checking for existence of " + file );
+  if (!file.isFile()) {
+    throw new FileNotFoundException( "Missing staging file: " + file.getAbsolutePath() );
+  }
+}
+
+// skipPublishing is set on the test aggregator and inherited by its children, so nothing of it may be staged
+String[] skippedArtifactDirs = {
+  "org/sonatype/central/test",
+  "org/sonatype/central/json-test-gson",
+  "org/sonatype/central/json-test-jackson",
+  "org/sonatype/central/tools-test-jdk8",
+};
+
+for (String skippedArtifactDir : skippedArtifactDirs) {
+  File directory = new File(stagingDirectory, skippedArtifactDir);
+  System.out.println( "Checking for absence of " + directory );
+  if (directory.exists()) {
+    throw new Exception( "Staged a module that must be skipped: " + directory.getAbsolutePath() );
+  }
+}
+
+File bundleDirectory = new File( "target/it/publish-multi-module-skip-publishing-it/target/central-publishing" );
+if (!bundleDirectory.exists()) {
+  throw new FileNotFoundException("Bundle directory not created: " + bundleDirectory.getAbsolutePath());
+}
+System.out.println("Bundle directory in place, validating content");
+
+File bundleFile = new File(bundleDirectory, "central-bundle.zip");
+System.out.println( "Checking for existence of " + bundleFile );
+if (!bundleFile.isFile()) {
+  throw new FileNotFoundException( "Missing bundle file: " + bundleFile.getAbsolutePath() );
+}
+
+Set bundleEntryNames = new LinkedHashSet();
+ZipFile bundle = new ZipFile(bundleFile);
+try {
+  Enumeration entries = bundle.entries();
+  while (entries.hasMoreElements()) {
+    ZipEntry entry = (ZipEntry) entries.nextElement();
+    bundleEntryNames.add(entry.getName());
+  }
+}
+finally {
+  bundle.close();
+}
+
+String[] bundleEntryPaths = {
+  "org/sonatype/central/core/1.0/core-1.0.jar",
+  "org/sonatype/central/tools/1.0/tools-1.0.jar",
+};
+
+for (String bundleEntryPath : bundleEntryPaths) {
+  System.out.println( "Checking bundle for " + bundleEntryPath );
+  if (!bundleEntryNames.contains(bundleEntryPath)) {
+    throw new FileNotFoundException( "Missing bundle entry: " + bundleEntryPath );
+  }
+}
+
+Iterator entryNames = bundleEntryNames.iterator();
+while (entryNames.hasNext()) {
+  String entryName = (String) entryNames.next();
+  for (String skippedArtifactDir : skippedArtifactDirs) {
+    if (entryName.startsWith(skippedArtifactDir + "/")) {
+      throw new Exception( "Bundled an artifact that must be skipped: " + entryName );
+    }
+  }
+}
+
+return true;
