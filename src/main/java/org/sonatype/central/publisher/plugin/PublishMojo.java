@@ -445,15 +445,18 @@ public class PublishMojo
             return false;
           }
 
-          if (ignorePublishedComponents) {
-            return !componentPublishedChecker.isComponentPublished(artifactWithFile.getArtifact().getGroupId(),
-                artifactWithFile.getArtifact().getArtifactId(), artifactWithFile.getArtifact().getVersion());
-          }
-
+          // skipPublishing must be evaluated before ignorePublishedComponents, as the latter returns early. Both are
+          // independent conditions: a module may opt out of publishing while ignorePublishedComponents is inherited
+          // from the parent, and evaluating them as exclusive branches stages the artifacts of the skipped module.
           if (isSkipPublishing()) {
             getLog().info("Skipping Central Release Publishing for artifact '" +
                 artifactWithFile.getArtifact().getArtifactId() + "' at user's request.");
             return false;
+          }
+
+          if (ignorePublishedComponents) {
+            return !componentPublishedChecker.isComponentPublished(artifactWithFile.getArtifact().getGroupId(),
+                artifactWithFile.getArtifact().getArtifactId(), artifactWithFile.getArtifact().getVersion());
           }
 
           return true;
